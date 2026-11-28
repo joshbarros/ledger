@@ -1,0 +1,27 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run --with ruff ruff check .
+      - run: |
+          uv run python -c "
+          from app.ledger import Ledger
+          l = Ledger()
+          l.record('acme', 1500)
+          inv = l.invoice('acme')
+          assert inv['billable'] == 500, inv
+          assert inv['amount_usd'] == 0.25, inv
+          r = l.webhook({'type': 'customer.subscription.updated', 'data': {'account': 'acme', 'plan': 'pro'}})
+          assert r['plan'] == 'pro', r
+          assert l.webhook({'type': 'invoice.paid'})['ok'] is True
+          print('ledger ok:', inv)
+          "
